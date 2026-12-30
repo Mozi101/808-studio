@@ -117,6 +117,8 @@
   function playAudio(tr) {
     if (!current || current.id !== tr.id) {
       current = tr;
+      retries = 0;
+      lastAt = 0;
       audio.src = tr.src;
       plTitle.textContent = tr.title;
       plMeta.textContent = typeLabel(tr) + (tr.year ? ' · ' + tr.year : '');
@@ -181,10 +183,27 @@
     }
     updateTime();
   });
-  audio.addEventListener('timeupdate', function () { if (!seeking) updateTime(); });
+  audio.addEventListener('timeupdate', function () { if (!seeking) { lastAt = audio.currentTime || 0; updateTime(); } });
   audio.addEventListener('ended', function () { setIcon(false); markPlaying(); seek.value = 0; });
+  var retries = 0;
+  var lastAt = 0;
   audio.addEventListener('error', function () {
     if (!current) return;
+    // A dropped range request should not end the track: reload at the same
+    // spot a couple of times before showing the error.
+    if (retries < 2 && !audio.paused) {
+      retries++;
+      var at = lastAt || audio.currentTime || 0;
+      var src = current.src;
+      audio.src = src + (src.indexOf('?') > -1 ? '&' : '?') + 'r=' + retries;
+      audio.addEventListener('loadedmetadata', function once() {
+        audio.removeEventListener('loadedmetadata', once);
+        try { audio.currentTime = at; } catch (e) {}
+        audio.play().catch(function () {});
+      });
+      audio.load();
+      return;
+    }
     plMeta.textContent = t('play_error', 'Cannot play this file');
     setIcon(false);
     markPlaying();

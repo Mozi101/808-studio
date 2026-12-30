@@ -10,8 +10,29 @@ const { readTracks } = require('../_lib');
 // which is what made playback stop and seeks break. A bounded 206 with an
 // honest Content-Range lets the element pull the next slice when it needs it.
 
-const CHUNK = 16 * 1024 * 1024;
+const CHUNK = 32 * 1024 * 1024;
 const sizes = new Map(); // drive id -> { size, at }
+
+// The catalogue lives in git, so every media request would otherwise hit the
+// GitHub API. A burst of range requests on a cold instance made that fail and
+// answered 404 mid-playback, which the player shows as a broken file. Keep the
+// id -> track map for ten minutes and never lose a good copy.
+let trackMap = { at: 0, map: new Map() };
+
+async function trackFor(slug) {
+  const now = Date.now();
+  if (trackMap.map.has(slug) && now - trackMap.at < 600e3) return trackMap.map.get(slug);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let data = null;
+    try { data = await readTracks(attempt > 0); } catch (e) { data = null; }
+    const list = ((data && data.tracks) || []).filter((t) => t && t.id && t.drive);
+    if (list.length) {
+      trackMap = { at: Date.now(), map: new Map(list.map((t) => [t.id, t])) };
+      if (trackMap.map.has(slug)) return trackMap.map.get(slug);
+    }
+  }
+  return trackMap.map.get(slug) || null;
+}
 
 function parseRange(header, total) {
   const m = /^bytes=(\d*)-(\d*)$/.exec(String(header || '').trim());
@@ -42,9 +63,10 @@ function upstreams(id) {
   return list;
 }
 
-async function openUpstream(id, rangeHeader) {
+async function openUpstream(id, rangeHeader, tries) {
   const headers = { 'User-Agent': 'Mozilla/5.0 (compatible; 808studio/1.0)' };
   if (rangeHeader) headers.Range = rangeHeader;
+  for (let round = 0; round < (tries || 1); round++) {
   for (const url of upstreams(id)) {
     let r;
     try {
@@ -59,6 +81,7 @@ async function openUpstream(id, rangeHeader) {
       continue;
     }
     return r;
+  }
   }
   return null;
 }
@@ -81,8 +104,7 @@ module.exports = async function handler(req, res) {
   const slug = String((req.query && req.query.slug) || '').trim();
   if (!slug) return res.status(404).end();
 
-  const data = await readTracks(false);
-  const track = (data.tracks || []).find((t) => t.id === slug && t.drive);
+  const track = await trackFor(slug);
   if (!track) return res.status(404).json({ error: 'not_found' });
 
   const id = track.drive;
@@ -110,7 +132,7 @@ module.exports = async function handler(req, res) {
 
   if (req.method === 'HEAD') return res.end();
 
-  const upstream = await openUpstream(id, `bytes=${span.start}-${end}`);
+  const upstream = await openUpstream(id, `bytes=${span.start}-${end}`, 2);
   if (!upstream) return res.status(502).json({ error: 'media_unavailable' });
 
   const body = Readable.fromWeb(upstream.body);
