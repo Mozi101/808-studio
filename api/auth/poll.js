@@ -23,9 +23,11 @@ module.exports = async function handler(req, res) {
   const d = await r.json().catch(() => ({}));
 
   if (d.error === 'authorization_pending' || d.error === 'slow_down') {
+    console.log('[auth] poll', { status: 'pending' });
     return res.status(200).json({ status: 'pending' });
   }
   if (d.error) {
+    console.log('[auth] poll', { status: d.error });
     return res.status(200).json({ status: d.error === 'expired_token' ? 'expired' : 'denied' });
   }
   if (!d.access_token) return res.status(200).json({ status: 'pending' });
@@ -40,10 +42,12 @@ module.exports = async function handler(req, res) {
 
   const login = (me && me.login) || '';
   if (!login || login.toLowerCase() !== ADMIN_LOGIN) {
+    console.log('[auth] poll', { status: 'not_owner', login });
     setCookie(res, 'd808', '', { maxAge: 0 });
     return res.status(403).json({ status: 'not_owner', login });
   }
 
+  console.log('[auth] poll', { status: 'ok', login });
   setCookie(res, 's808', seal({ token: d.access_token, login }), { maxAge: 60 * 60 * 24 * 30 });
   setCookie(res, 'd808', '', { maxAge: 0 });
   res.status(200).json({ status: 'ok', login });

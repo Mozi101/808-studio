@@ -293,38 +293,64 @@
   }
 
   var pollTimer = null;
+
+  function pollOnce(){
+    fetch('/api/auth/poll', { method: 'POST' })
+      .then(function(r){ return r.json(); })
+      .then(function(p){
+        if (p.status === 'ok'){ clearInterval(pollTimer); pollTimer = null; showDesk(p.login); return; }
+        if (p.status === 'expired' || p.status === 'denied' || p.status === 'not_owner' || p.status === 'no_pending_login'){
+          clearInterval(pollTimer); pollTimer = null;
+          $('waiting').textContent = p.status === 'not_owner'
+            ? 'That GitHub account is not the owner of this site.'
+            : 'That code expired — press Sign in with GitHub again.';
+          $('signin').disabled = false;
+        }
+      }).catch(function(){});
+  }
+
+  function beginPolling(intervalSeconds){
+    clearInterval(pollTimer);
+    pollOnce();
+    pollTimer = setInterval(pollOnce, Math.max(4, intervalSeconds || 5) * 1000);
+  }
+
+  function showDevice(code, uri, interval){
+    $('device').classList.remove('hide');
+    $('userCode').textContent = code || '—';
+    $('verifyLink').href = uri || 'https://github.com/login/device';
+    $('waiting').textContent = 'Waiting for approval…';
+    beginPolling(interval);
+  }
+
   $('signin').addEventListener('click', function(){
     $('signin').disabled = true;
     fetch('/api/auth/start', { method: 'POST' })
       .then(function(r){ return r.json(); })
       .then(function(d){
         if (!d.user_code){ toast('GitHub did not answer, try again', true); $('signin').disabled = false; return; }
-        $('device').classList.remove('hide');
-        $('userCode').textContent = d.user_code;
-        $('verifyLink').href = d.verification_uri;
-        var interval = (d.interval || 5) * 1000;
-        pollTimer = setInterval(function(){
-          fetch('/api/auth/poll', { method: 'POST' })
-            .then(function(r){ return r.json(); })
-            .then(function(p){
-              if (p.status === 'ok'){ clearInterval(pollTimer); showDesk(p.login); }
-              else if (p.status === 'expired' || p.status === 'denied' || p.status === 'not_owner'){
-                clearInterval(pollTimer);
-                $('waiting').textContent = p.status === 'not_owner' ? 'That account is not the owner of this site.' : 'Code expired — try again.';
-                $('signin').disabled = false;
-              }
-            }).catch(function(){});
-        }, interval);
+        showDevice(d.user_code, d.verification_uri, d.interval);
       })
       .catch(function(){ $('signin').disabled = false; toast('Sign-in failed', true); });
   });
+
+  // Coming back to the tab after approving on GitHub: finish immediately.
+  function resume(){
+    if (!state.signedIn && pollTimer) pollOnce();
+  }
+  document.addEventListener('visibilitychange', function(){ if (!document.hidden) resume(); });
+  window.addEventListener('focus', resume);
 
   $('signout').addEventListener('click', function(){
     fetch('/api/auth/me', { method: 'DELETE' }).then(function(){ location.reload(); });
   });
 
   fetch('/api/auth/me').then(function(r){ return r.json(); }).then(function(d){
-    if (d.signed_in) showDesk(d.login); else showGate();
+    if (d.signed_in) { showDesk(d.login); return; }
+    showGate();
+    return fetch('/api/auth/pending').then(function(r){ return r.json(); }).then(function(p){
+      if (p && p.pending && !p.expired && p.user_code) showDevice(p.user_code, p.verification_uri, p.interval);
+    });
   }).catch(showGate);
 })();
 </script>

@@ -18,7 +18,13 @@ module.exports = async function handler(req, res) {
     return res.status(502).json({ error: 'github_unavailable' });
   }
 
-  setCookie(res, 'd808', seal({ device: d.device_code }), { maxAge: 900 });
+  setCookie(res, 'd808', seal({
+    device: d.device_code,
+    user_code: d.user_code,
+    interval: d.interval || 5,
+    started: Date.now(),
+  }), { maxAge: 900 });
+  console.log('[auth] start', { ok: true });
   res.status(200).json({
     user_code: d.user_code,
     verification_uri: d.verification_uri || 'https://github.com/login/device',
