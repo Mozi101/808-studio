@@ -183,6 +183,15 @@
   });
   audio.addEventListener('timeupdate', function () { if (!seeking) updateTime(); });
   audio.addEventListener('ended', function () { setIcon(false); markPlaying(); seek.value = 0; });
+  audio.addEventListener('error', function () {
+    if (!current) return;
+    plMeta.textContent = t('play_error', 'Cannot play this file');
+    setIcon(false);
+    markPlaying();
+  });
+  lbVideo.addEventListener('error', function () {
+    lbTitle.textContent = t('play_error', 'Cannot play this file');
+  });
 
   function updateTime() {
     var dur = audio.duration || 0;
