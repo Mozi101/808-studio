@@ -146,7 +146,9 @@
   }
 
   el.addEventListener('click', function (e) {
-    var btn = e.target.closest('[data-play]');
+    var row = e.target.closest('.track');
+    if (!row) return;
+    var btn = row.querySelector('[data-play]');
     if (!btn) return;
     var id = btn.getAttribute('data-play');
     var tr = TRACKS.filter(function (x) { return x.id === id; })[0];

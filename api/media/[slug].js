@@ -46,7 +46,7 @@ module.exports = async function handler(req, res) {
       if (v) res.setHeader(h, v);
     }
     res.setHeader('Accept-Ranges', 'bytes');
-    res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400');
+    res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600, stale-while-revalidate=3600');
     res.setHeader('Content-Disposition', 'inline');
 
     if (req.method === 'HEAD' || !upstream.body) {
