@@ -103,13 +103,13 @@
     <!-- sign in -->
     <section id="gate" class="card gate hide">
       <h1>Studio desk</h1>
-      <p>Sign in with the GitHub account that owns this site to add beats.</p>
-      <button class="btn" id="signin">Sign in with GitHub</button>
-      <div id="device" class="hide">
-        <div class="code" id="userCode">—</div>
-        <p style="margin:0">Enter this code at <a id="verifyLink" href="https://github.com/login/device" target="_blank" rel="noopener" style="color:var(--orange)">github.com/login/device</a></p>
-        <div class="hint" id="waiting">Waiting for approval…</div>
-      </div>
+      <p>Enter the studio password to add beats.</p>
+      <form id="pwForm" autocomplete="on">
+        <input id="pw" type="password" name="password" placeholder="Password" autocomplete="current-password"
+               style="max-width:320px;margin:0 auto 14px;text-align:center">
+        <button class="btn" id="signin" type="submit">Sign in</button>
+      </form>
+      <div class="hint" id="pwError" style="color:#ff6b6b;min-height:20px"></div>
     </section>
 
     <!-- desk -->
@@ -279,7 +279,7 @@
     state.signedIn = true;
     $('gate').classList.add('hide');
     $('desk').classList.remove('hide');
-    $('who').textContent = '@' + login;
+    $('who').textContent = login === 'owner' ? 'Owner' : ('@' + login);
     $('who').classList.remove('hide');
     $('signout').classList.remove('hide');
     loadTracks();
@@ -292,65 +292,34 @@
     $('signout').classList.add('hide');
   }
 
-  var pollTimer = null;
-
-  function pollOnce(){
-    fetch('/api/auth/poll', { method: 'POST' })
-      .then(function(r){ return r.json(); })
-      .then(function(p){
-        if (p.status === 'ok'){ clearInterval(pollTimer); pollTimer = null; showDesk(p.login); return; }
-        if (p.status === 'expired' || p.status === 'denied' || p.status === 'not_owner' || p.status === 'no_pending_login'){
-          clearInterval(pollTimer); pollTimer = null;
-          $('waiting').textContent = p.status === 'not_owner'
-            ? 'That GitHub account is not the owner of this site.'
-            : 'That code expired — press Sign in with GitHub again.';
-          $('signin').disabled = false;
-        }
-      }).catch(function(){});
-  }
-
-  function beginPolling(intervalSeconds){
-    clearInterval(pollTimer);
-    pollOnce();
-    pollTimer = setInterval(pollOnce, Math.max(4, intervalSeconds || 5) * 1000);
-  }
-
-  function showDevice(code, uri, interval){
-    $('device').classList.remove('hide');
-    $('userCode').textContent = code || '—';
-    $('verifyLink').href = uri || 'https://github.com/login/device';
-    $('waiting').textContent = 'Waiting for approval…';
-    beginPolling(interval);
-  }
-
-  $('signin').addEventListener('click', function(){
+  $('pwForm').addEventListener('submit', function(e){
+    e.preventDefault();
+    var value = $('pw').value;
+    if (!value) return;
     $('signin').disabled = true;
-    fetch('/api/auth/start', { method: 'POST' })
-      .then(function(r){ return r.json(); })
-      .then(function(d){
-        if (!d.user_code){ toast('GitHub did not answer, try again', true); $('signin').disabled = false; return; }
-        showDevice(d.user_code, d.verification_uri, d.interval);
+    $('pwError').textContent = '';
+    fetch('/api/auth/password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: value })
+    }).then(function(r){ return r.json().then(function(d){ return { ok: r.ok, d: d }; }); })
+      .then(function(res){
+        $('signin').disabled = false;
+        if (res.ok) { showDesk('owner'); return; }
+        $('pwError').textContent = res.d && res.d.error === 'too_many_attempts'
+          ? 'Too many tries. Wait ten minutes.'
+          : 'Wrong password.';
+        $('pw').select();
       })
-      .catch(function(){ $('signin').disabled = false; toast('Sign-in failed', true); });
+      .catch(function(){ $('signin').disabled = false; $('pwError').textContent = 'Could not reach the server.'; });
   });
-
-  // Coming back to the tab after approving on GitHub: finish immediately.
-  function resume(){
-    if (!state.signedIn && pollTimer) pollOnce();
-  }
-  document.addEventListener('visibilitychange', function(){ if (!document.hidden) resume(); });
-  window.addEventListener('focus', resume);
 
   $('signout').addEventListener('click', function(){
     fetch('/api/auth/me', { method: 'DELETE' }).then(function(){ location.reload(); });
   });
 
   fetch('/api/auth/me').then(function(r){ return r.json(); }).then(function(d){
-    if (d.signed_in) { showDesk(d.login); return; }
-    showGate();
-    return fetch('/api/auth/pending').then(function(r){ return r.json(); }).then(function(p){
-      if (p && p.pending && !p.expired && p.user_code) showDevice(p.user_code, p.verification_uri, p.interval);
-    });
+    if (d.signed_in) showDesk(d.login || 'owner'); else showGate();
   }).catch(showGate);
 })();
 </script>

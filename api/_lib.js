@@ -155,7 +155,8 @@ function session(req) {
   const c = parseCookies(req);
   if (!c.s808) return null;
   const s = unseal(c.s808);
-  if (!s || !s.token) return null;
+  if (!s) return null;
+  if (!s.token && s.mode !== 'password') return null;
   return s;
 }
 

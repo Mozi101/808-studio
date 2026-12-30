@@ -21,6 +21,7 @@ function clean(t, existing) {
 module.exports = async function handler(req, res) {
   const s = session(req);
   if (!s) return res.status(401).json({ error: 'not_signed_in' });
+  const token = s.token || process.env.GITHUB_TOKEN;
 
   if (req.method === 'GET') {
     const data = await readTracks(true);
@@ -45,7 +46,7 @@ module.exports = async function handler(req, res) {
     }
 
     try {
-      await writeTracks(out, s.token, `Catalogue: ${out.length} item${out.length === 1 ? '' : 's'}`);
+      await writeTracks(out, token, `Catalogue: ${out.length} item${out.length === 1 ? '' : 's'}`);
     } catch (e) {
       return res.status(e.status === 401 || e.status === 403 ? 403 : 502).json({ error: 'github_write_failed', message: e.message });
     }
