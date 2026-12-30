@@ -1,0 +1,7 @@
+{
+  "name": "808-studio",
+  "private": true,
+  "version": "1.0.0",
+  "description": "808 Studio site and studio desk",
+  "engines": { "node": ">=20" }
+}

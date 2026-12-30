@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>808 Studio — Studio desk</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0A0A0B">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%230A0A0B'/%3E%3Ctext x='32' y='45' font-family='Helvetica,Arial' font-size='34' font-weight='bold' fill='%23FF5A1F' text-anchor='middle'%3E808%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/fonts/fonts.css">
+<style>
+  :root{
+    --ink:#0A0A0B; --ink-2:#101012; --cream:#F4EEE2; --orange:#FF5A1F;
+    --line:rgba(244,238,226,.14); --line-2:rgba(244,238,226,.26);
+    --c70:rgba(244,238,226,.70); --c55:rgba(244,238,226,.55); --c40:rgba(244,238,226,.40);
+    --display:'Space Grotesk','Cairo',system-ui,sans-serif; --body:'Cairo',system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--ink);color:var(--cream);font-family:var(--body);font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased}
+  a{color:inherit;text-decoration:none}
+  .wrap{width:min(1080px,calc(100% - 40px));margin:0 auto}
+  .mono{font-family:var(--display);font-size:11px;letter-spacing:.2em;text-transform:uppercase}
+
+  header{border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(10,10,11,.9);backdrop-filter:blur(12px);z-index:20}
+  .head{display:flex;align-items:center;justify-content:space-between;height:68px;gap:20px}
+  .brand{display:flex;align-items:baseline;gap:9px}
+  .brand b{font-family:var(--display);font-weight:700;font-size:21px}
+  .brand i{font-style:normal;font-family:var(--display);font-size:10px;letter-spacing:.34em;color:var(--c55)}
+  .head-r{display:flex;align-items:center;gap:14px}
+  .who{font-size:13px;color:var(--c55)}
+  .btn{display:inline-flex;align-items:center;gap:9px;background:var(--orange);color:#0A0A0B;border:0;border-radius:2px;
+       font-family:var(--display);font-weight:700;font-size:12px;letter-spacing:.14em;text-transform:uppercase;padding:13px 20px;cursor:pointer}
+  .btn:hover{filter:brightness(1.05)}
+  .btn[disabled]{opacity:.45;cursor:default}
+  .btn-ghost{display:inline-flex;align-items:center;gap:8px;background:none;border:1px solid var(--line-2);color:var(--cream);
+             border-radius:2px;font-family:var(--display);font-size:11px;letter-spacing:.16em;text-transform:uppercase;padding:11px 16px;cursor:pointer}
+  .btn-ghost:hover{border-color:var(--cream)}
+
+  main{padding:40px 0 120px}
+  .card{border:1px solid var(--line);border-radius:3px;padding:clamp(20px,3vw,32px);background:var(--ink-2)}
+  .gate{max-width:520px;margin:8vh auto 0;text-align:center}
+  .gate h1{font-family:var(--display);font-weight:700;font-size:28px;margin:0 0 10px;letter-spacing:-.01em}
+  .gate p{color:var(--c70);margin:0 0 26px;font-size:15px}
+  .code{font-family:var(--display);font-weight:700;font-size:30px;letter-spacing:.14em;color:var(--orange);margin:18px 0 6px}
+  .hint{color:var(--c40);font-size:13px;margin-top:8px}
+
+  h2{font-family:var(--display);font-weight:700;font-size:20px;margin:0 0 4px}
+  .sub{color:var(--c55);font-size:14px;margin:0 0 24px}
+
+  .grid{display:grid;grid-template-columns:1.4fr .8fr .6fr 2fr auto;gap:12px;align-items:end}
+  label{display:block;font-family:var(--display);font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--c40);margin-bottom:7px}
+  input[type=text],input[type=url],select{
+    width:100%;background:#0c0c0e;border:1px solid var(--line-2);border-radius:2px;color:var(--cream);
+    font-family:var(--body);font-size:15px;padding:12px 13px;outline:none;transition:border-color .2s
+  }
+  input:focus,select:focus{border-color:var(--orange)}
+  select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--c55) 50%),linear-gradient(135deg,var(--c55) 50%,transparent 50%);
+         background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
+  @media(max-width:820px){.grid{grid-template-columns:1fr 1fr}.grid .wide{grid-column:1/-1}}
+
+  .list{margin-top:34px;border-top:1px solid var(--line-2)}
+  .row{display:grid;grid-template-columns:34px 1.6fr .9fr .5fr 1.5fr auto;gap:10px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+  .row .n{font-family:var(--display);font-size:11px;color:var(--c40);letter-spacing:.14em}
+  .row input,.row select{padding:9px 10px;font-size:14px}
+  .row .drive{font-family:var(--display);font-size:12px;color:var(--c55);letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .acts{display:flex;gap:6px;justify-content:flex-end}
+  .icon{background:none;border:1px solid var(--line);color:var(--c55);width:34px;height:34px;border-radius:2px;cursor:pointer;display:grid;place-items:center}
+  .icon:hover{border-color:var(--cream);color:var(--cream)}
+  .icon.del:hover{border-color:#ff4d4d;color:#ff4d4d}
+  .icon svg{width:13px;height:13px}
+  @media(max-width:820px){.row{grid-template-columns:26px 1fr auto;row-gap:8px}.row .drive{grid-column:2}.row .acts{grid-column:3;grid-row:1}}
+
+  .bar{position:fixed;inset-inline:0;bottom:0;background:#0d0d10;border-top:1px solid var(--line-2);padding:14px 0;transform:translateY(110%);transition:transform .35s ease;z-index:30}
+  .bar.up{transform:none}
+  .bar-in{display:flex;align-items:center;justify-content:space-between;gap:16px}
+  .bar span{font-size:14px;color:var(--c70)}
+  .toast{position:fixed;inset-inline-end:20px;bottom:20px;background:var(--cream);color:#0A0A0B;padding:12px 18px;border-radius:2px;
+         font-size:14px;font-weight:600;opacity:0;transform:translateY(10px);transition:.25s;z-index:40;pointer-events:none}
+  .toast.show{opacity:1;transform:none}
+  .toast.err{background:#ff4d4d;color:#fff}
+  .note{border:1px solid var(--line);border-radius:3px;padding:16px 18px;margin-top:22px;color:var(--c55);font-size:13.5px;line-height:1.7}
+  .note b{color:var(--cream)}
+  .empty{padding:30px 0;color:var(--c40);font-size:14px}
+  .hide{display:none!important}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap head">
+    <a class="brand" href="/"><b>808</b><i>STUDIO</i></a>
+    <div class="head-r">
+      <span class="who hide" id="who"></span>
+      <a class="btn-ghost" href="/">View site</a>
+      <button class="btn-ghost hide" id="signout">Sign out</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+
+    <!-- sign in -->
+    <section id="gate" class="card gate hide">
+      <h1>Studio desk</h1>
+      <p>Sign in with the GitHub account that owns this site to add beats.</p>
+      <button class="btn" id="signin">Sign in with GitHub</button>
+      <div id="device" class="hide">
+        <div class="code" id="userCode">—</div>
+        <p style="margin:0">Enter this code at <a id="verifyLink" href="https://github.com/login/device" target="_blank" rel="noopener" style="color:var(--orange)">github.com/login/device</a></p>
+        <div class="hint" id="waiting">Waiting for approval…</div>
+      </div>
+    </section>
+
+    <!-- desk -->
+    <section id="desk" class="hide">
+      <div style="margin-bottom:22px">
+        <h1 style="font-family:var(--display);font-weight:700;font-size:26px;margin:0 0 6px">Studio desk</h1>
+        <p class="sub" style="margin:0">Everything you add here goes straight to the site.</p>
+      </div>
+      <div class="card">
+        <h2>Add a beat</h2>
+        <p class="sub">Paste a Google Drive link to the audio or the video, give it a title, and it appears on the site.</p>
+        <div class="grid">
+          <div><label for="f-title">Title</label><input id="f-title" type="text" placeholder="Untitled 001"></div>
+          <div><label for="f-type">Type</label>
+            <select id="f-type">
+              <option value="beat">Beat</option>
+              <option value="record">Record</option>
+              <option value="video">Video</option>
+            </select>
+          </div>
+          <div><label for="f-year">Year</label><input id="f-year" type="text" placeholder="2026" maxlength="4"></div>
+          <div class="wide"><label for="f-drive">Google Drive link</label><input id="f-drive" type="url" placeholder="https://drive.google.com/file/d/…/view"></div>
+          <div><button class="btn" id="add">Add</button></div>
+        </div>
+        <div class="note">
+          <b>Per file, in Drive:</b> right-click the file → Share → General access → <b>Anyone with the link</b> → Viewer → Copy link.
+          Audio plays in the site player; video opens in the site’s own player. MP4 (H.264) for video, MP3 or M4A for audio play everywhere.
+        </div>
+      </div>
+
+      <div class="list" id="list"></div>
+      <div class="empty hide" id="emptyList">No tracks yet. Add the first one above.</div>
+    </section>
+  </div>
+</main>
+
+<div class="bar" id="bar">
+  <div class="wrap bar-in">
+    <span id="barText">Unsaved changes</span>
+    <div style="display:flex;gap:10px">
+      <button class="btn-ghost" id="revert">Revert</button>
+      <button class="btn" id="save">Save changes</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  var state = { tracks: [], dirty: false, signedIn: false, login: '' };
+  var $ = function(id){ return document.getElementById(id); };
+
+  function toast(msg, isErr){
+    var t = $('toast');
+    t.textContent = msg;
+    t.className = 'toast show' + (isErr ? ' err' : '');
+    clearTimeout(t._h);
+    t._h = setTimeout(function(){ t.className = 'toast' + (isErr ? ' err' : ''); }, 3200);
+  }
+
+  function driveId(u){
+    if (!u) return null;
+    u = String(u).trim();
+    if (/\/folders\//.test(u)) return null;
+    var m = u.match(/\/file\/d\/([-\w]{20,})/) || u.match(/[?&]id=([-\w]{20,})/) ||
+            u.match(/\/d\/([-\w]{20,})/) || u.match(/^([-\w]{25,})$/);
+    return m ? m[1] : null;
+  }
+
+  function setDirty(v){
+    state.dirty = v;
+    $('bar').classList.toggle('up', v);
+    $('barText').textContent = v ? 'Unsaved changes' : 'All saved';
+  }
+
+  function render(){
+    var list = $('list');
+    if (!state.tracks.length){
+      list.innerHTML = '';
+      $('emptyList').classList.remove('hide');
+      return;
+    }
+    $('emptyList').classList.add('hide');
+    list.innerHTML = state.tracks.map(function(t, i){
+      return '<div class="row" data-i="' + i + '">' +
+        '<span class="n">' + String(i+1).padStart(2,'0') + '</span>' +
+        '<input type="text" data-k="title" value="' + esc(t.title) + '" placeholder="Title">' +
+        '<select data-k="type">' +
+          opt('beat','Beat',t.type) + opt('record','Record',t.type) + opt('video','Video',t.type) +
+        '</select>' +
+        '<input type="text" data-k="year" value="' + esc(t.year||'') + '" placeholder="2026" maxlength="4">' +
+        '<span class="drive" title="' + esc(t.drive) + '">Drive · ' + esc(String(t.drive).slice(0,10)) + '…</span>' +
+        '<span class="acts">' +
+          '<button class="icon" data-act="up" title="Move up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 15l6-6 6 6"/></svg></button>' +
+          '<button class="icon" data-act="down" title="Move down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>' +
+          '<a class="icon" href="/api/media/' + encodeURIComponent(t.id) + '" target="_blank" rel="noopener" title="Preview"><svg viewBox="0 0 10 10" fill="currentColor"><path d="M0 0l10 5-10 5z"/></svg></a>' +
+          '<button class="icon del" data-act="del" title="Remove"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
+        '</span></div>';
+    }).join('');
+  }
+
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+  function opt(v,label,cur){ return '<option value="'+v+'"'+(cur===v?' selected':'')+'>'+label+'</option>'; }
+
+  $('list').addEventListener('input', function(e){
+    var row = e.target.closest('.row'); if (!row) return;
+    var i = +row.dataset.i, k = e.target.dataset.k; if (!k) return;
+    state.tracks[i][k] = e.target.value;
+    if (k === 'type') state.tracks[i].kind = e.target.value === 'video' ? 'video' : 'audio';
+    setDirty(true);
+  });
+
+  $('list').addEventListener('click', function(e){
+    var b = e.target.closest('[data-act]'); if (!b) return;
+    var row = b.closest('.row'); var i = +row.dataset.i; var act = b.dataset.act;
+    if (act === 'del'){ state.tracks.splice(i,1); }
+    if (act === 'up' && i > 0){ var x = state.tracks[i]; state.tracks[i] = state.tracks[i-1]; state.tracks[i-1] = x; }
+    if (act === 'down' && i < state.tracks.length-1){ var y = state.tracks[i]; state.tracks[i] = state.tracks[i+1]; state.tracks[i+1] = y; }
+    render(); setDirty(true);
+  });
+
+  $('add').addEventListener('click', function(){
+    var title = $('f-title').value.trim();
+    var type = $('f-type').value;
+    var year = $('f-year').value.trim();
+    var url = $('f-drive').value.trim();
+    var id = driveId(url);
+    if (!title){ toast('Give it a title', true); return; }
+    if (!id){ toast('That Drive link does not look right', true); return; }
+    state.tracks.push({
+      id: 't_' + Math.random().toString(16).slice(2,10),
+      title: title, type: type, year: year || '',
+      kind: type === 'video' ? 'video' : 'audio',
+      drive: id
+    });
+    $('f-title').value = ''; $('f-drive').value = '';
+    render(); setDirty(true);
+    toast('Added — press Save changes');
+  });
+
+  $('revert').addEventListener('click', function(){ loadTracks(); });
+
+  $('save').addEventListener('click', function(){
+    $('save').disabled = true;
+    fetch('/api/admin/tracks', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tracks: state.tracks })
+    }).then(function(r){ return r.json().then(function(d){ return { ok: r.ok, d: d }; }); })
+      .then(function(res){
+        $('save').disabled = false;
+        if (!res.ok){ toast(res.d.error || 'Save failed', true); return; }
+        state.tracks = res.d.tracks || state.tracks;
+        setDirty(false); render(); toast('Saved — live in a few seconds');
+      })
+      .catch(function(){ $('save').disabled = false; toast('Save failed', true); });
+  });
+
+  function loadTracks(){
+    return fetch('/api/admin/tracks', { headers: { Accept: 'application/json' } })
+      .then(function(r){ return r.ok ? r.json() : Promise.reject(r.status); })
+      .then(function(d){ state.tracks = d.tracks || []; render(); setDirty(false); })
+      .catch(function(){ toast('Could not load the catalogue', true); });
+  }
+
+  function showDesk(login){
+    state.signedIn = true;
+    $('gate').classList.add('hide');
+    $('desk').classList.remove('hide');
+    $('who').textContent = '@' + login;
+    $('who').classList.remove('hide');
+    $('signout').classList.remove('hide');
+    loadTracks();
+  }
+
+  function showGate(){
+    $('gate').classList.remove('hide');
+    $('desk').classList.add('hide');
+    $('who').classList.add('hide');
+    $('signout').classList.add('hide');
+  }
+
+  var pollTimer = null;
+  $('signin').addEventListener('click', function(){
+    $('signin').disabled = true;
+    fetch('/api/auth/start', { method: 'POST' })
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        if (!d.user_code){ toast('GitHub did not answer, try again', true); $('signin').disabled = false; return; }
+        $('device').classList.remove('hide');
+        $('userCode').textContent = d.user_code;
+        $('verifyLink').href = d.verification_uri;
+        var interval = (d.interval || 5) * 1000;
+        pollTimer = setInterval(function(){
+          fetch('/api/auth/poll', { method: 'POST' })
+            .then(function(r){ return r.json(); })
+            .then(function(p){
+              if (p.status === 'ok'){ clearInterval(pollTimer); showDesk(p.login); }
+              else if (p.status === 'expired' || p.status === 'denied' || p.status === 'not_owner'){
+                clearInterval(pollTimer);
+                $('waiting').textContent = p.status === 'not_owner' ? 'That account is not the owner of this site.' : 'Code expired — try again.';
+                $('signin').disabled = false;
+              }
+            }).catch(function(){});
+        }, interval);
+      })
+      .catch(function(){ $('signin').disabled = false; toast('Sign-in failed', true); });
+  });
+
+  $('signout').addEventListener('click', function(){
+    fetch('/api/auth/me', { method: 'DELETE' }).then(function(){ location.reload(); });
+  });
+
+  fetch('/api/auth/me').then(function(r){ return r.json(); }).then(function(d){
+    if (d.signed_in) showDesk(d.login); else showGate();
+  }).catch(showGate);
+})();
+</script>
+</body>
+</html>
