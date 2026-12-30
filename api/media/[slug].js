@@ -10,7 +10,7 @@ const { readTracks } = require('../_lib');
 // which is what made playback stop and seeks break. A bounded 206 with an
 // honest Content-Range lets the element pull the next slice when it needs it.
 
-const CHUNK = 32 * 1024 * 1024;
+const CHUNK = Math.min(48, Math.max(4, Number(process.env.MEDIA_CHUNK_MB) || 16)) * 1024 * 1024;
 const metas = new Map(); // drive id -> { size, type, at }
 
 // The catalogue lives in git, so every media request would otherwise hit the
