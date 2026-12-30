@@ -20,7 +20,7 @@ async function readTracks(force) {
       return { tracks: Array.isArray(d.tracks) ? d.tracks : [] };
     } catch (e) { return { tracks: [] }; }
   }
-  if (!force && cache.data && now - cache.at < 30_000) return cache.data;
+  if (!force && cache.data && now - cache.at < 10_000) return cache.data;
   try {
     const r = await fetch(`${RAW_URL}?t=${now}`, { cache: 'no-store' });
     if (r.ok) {

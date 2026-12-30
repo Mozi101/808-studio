@@ -6,9 +6,10 @@ module.exports = async function handler(req, res) {
     return;
   }
   try {
-    const data = await readTracks(false);
+    const fresh = String((req.query && req.query.fresh) || '') === '1';
+    const data = await readTracks(fresh);
     const tracks = (data.tracks || []).map(publicTrack);
-    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=30, stale-while-revalidate=120');
+    res.setHeader('Cache-Control', fresh ? 'no-store' : 'public, max-age=0, s-maxage=30, stale-while-revalidate=120');
     res.status(200).json({ tracks });
   } catch (e) {
     res.status(500).json({ error: 'tracks_unavailable' });

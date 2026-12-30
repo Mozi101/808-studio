@@ -213,7 +213,7 @@
 
   window.renderTracks = render;
 
-  fetch('/api/tracks', { headers: { Accept: 'application/json' } })
+  fetch('/api/tracks?fresh=1&v=' + Date.now(), { headers: { Accept: 'application/json' } })
     .then(function (r) { return r.ok ? r.json() : { tracks: [] }; })
     .then(function (d) { TRACKS = (d && d.tracks) || []; render(); })
     .catch(function () { TRACKS = []; render(); });
