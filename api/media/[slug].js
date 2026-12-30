@@ -3,6 +3,80 @@ const { readTracks } = require('../_lib');
 
 // Streams a catalogue item from its source and hands it back as if it lived
 // on this site: same origin, same path, no third-party URL reaches the player.
+//
+// Every response is bounded to CHUNK bytes. A media element asking for
+// "bytes=140000000-" on a 252 MB file would otherwise hold one serverless
+// invocation open for the whole download and get cut at the function limit,
+// which is what made playback stop and seeks break. A bounded 206 with an
+// honest Content-Range lets the element pull the next slice when it needs it.
+
+const CHUNK = 16 * 1024 * 1024;
+const sizes = new Map(); // drive id -> { size, at }
+
+function parseRange(header, total) {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(String(header || '').trim());
+  if (!m) return null;
+  let start, end;
+  if (m[1] === '') {
+    const n = parseInt(m[2], 10);
+    if (!isFinite(n) || n <= 0) return 'bad';
+    start = Math.max(0, total - n);
+    end = total - 1;
+  } else {
+    start = parseInt(m[1], 10);
+    end = m[2] === '' ? total - 1 : parseInt(m[2], 10);
+  }
+  if (!isFinite(start) || !isFinite(end) || start < 0) return 'bad';
+  if (start >= total) return 'unsatisfiable';
+  end = Math.min(end, total - 1);
+  if (end < start) end = start;
+  return { start, end };
+}
+
+function upstreams(id) {
+  const list = [];
+  if (process.env.DRIVE_API_KEY) {
+    list.push(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media&key=${encodeURIComponent(process.env.DRIVE_API_KEY)}&supportsAllDrives=true`);
+  }
+  list.push(`https://drive.usercontent.google.com/download?id=${encodeURIComponent(id)}&export=download&confirm=t`);
+  return list;
+}
+
+async function openUpstream(id, rangeHeader) {
+  const headers = { 'User-Agent': 'Mozilla/5.0 (compatible; 808studio/1.0)' };
+  if (rangeHeader) headers.Range = rangeHeader;
+  for (const url of upstreams(id)) {
+    let r;
+    try {
+      r = await fetch(url, { headers, redirect: 'follow', method: 'GET' });
+    } catch (e) {
+      continue;
+    }
+    const ct = (r.headers.get('content-type') || '').toLowerCase();
+    const ok = r.status === 200 || r.status === 206;
+    if (!ok || ct.startsWith('text/html')) {
+      try { await r.body?.cancel(); } catch (e) {}
+      continue;
+    }
+    return r;
+  }
+  return null;
+}
+
+async function sizeOf(id) {
+  const hit = sizes.get(id);
+  if (hit && Date.now() - hit.at < 3600e3) return hit.size;
+  const r = await openUpstream(id, 'bytes=0-0');
+  if (!r) return 0;
+  try { await r.body?.cancel(); } catch (e) {}
+  const cr = r.headers.get('content-range') || '';
+  const m = /\/(\d+)\s*$/.exec(cr);
+  let size = m ? parseInt(m[1], 10) : parseInt(r.headers.get('content-length') || '0', 10);
+  if (!isFinite(size) || size <= 0) size = 0;
+  if (size) sizes.set(id, { size, at: Date.now() });
+  return size;
+}
+
 module.exports = async function handler(req, res) {
   const slug = String((req.query && req.query.slug) || '').trim();
   if (!slug) return res.status(404).end();
@@ -12,52 +86,34 @@ module.exports = async function handler(req, res) {
   if (!track) return res.status(404).json({ error: 'not_found' });
 
   const id = track.drive;
-  const upstreams = [];
-  if (process.env.DRIVE_API_KEY) {
-    upstreams.push(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media&key=${encodeURIComponent(process.env.DRIVE_API_KEY)}&supportsAllDrives=true`);
+  const total = await sizeOf(id);
+  if (!total) return res.status(502).json({ error: 'media_unavailable' });
+
+  const etag = `"808-${id}-${total}"`;
+  res.setHeader('Accept-Ranges', 'bytes');
+  res.setHeader('ETag', etag);
+  res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+
+  let span = parseRange(req.headers.range, total);
+  if (span === 'unsatisfiable') {
+    res.setHeader('Content-Range', `bytes */${total}`);
+    return res.status(416).end();
   }
-  upstreams.push(`https://drive.usercontent.google.com/download?id=${encodeURIComponent(id)}&export=download&confirm=t`);
-  upstreams.push(`https://drive.google.com/uc?export=download&id=${encodeURIComponent(id)}`);
+  if (!span) span = { start: 0, end: total - 1 };
+  const end = Math.min(span.end, span.start + CHUNK - 1);
 
-  const headers = { 'User-Agent': 'Mozilla/5.0 (compatible; 808studio/1.0)' };
-  if (req.headers.range) headers.Range = req.headers.range;
+  res.statusCode = 206;
+  res.setHeader('Content-Range', `bytes ${span.start}-${end}/${total}`);
+  res.setHeader('Content-Length', String(end - span.start + 1));
+  res.setHeader('Content-Type', track.kind === 'video' ? 'video/mp4' : 'audio/mp4');
+  if (track.title) res.setHeader('Content-Disposition', `inline; filename="${String(track.title).replace(/[^\w.\- ]+/g, '')}"`);
 
-  let lastStatus = 502;
-  for (const url of upstreams) {
-    let upstream;
-    try {
-      upstream = await fetch(url, { headers, redirect: 'follow', method: 'GET' });
-    } catch (e) {
-      continue;
-    }
-    const ct = (upstream.headers.get('content-type') || '').toLowerCase();
-    const okStatus = upstream.status === 200 || upstream.status === 206;
-    if (!okStatus || ct.startsWith('text/html')) {
-      // Google's "can't scan this file for viruses" page, or an error page.
-      lastStatus = upstream.status === 200 ? 502 : upstream.status;
-      try { await upstream.body?.cancel(); } catch (e) {}
-      continue;
-    }
+  if (req.method === 'HEAD') return res.end();
 
-    res.statusCode = upstream.status;
-    const pass = ['content-type', 'content-length', 'content-range', 'last-modified', 'etag'];
-    for (const h of pass) {
-      const v = upstream.headers.get(h);
-      if (v) res.setHeader(h, v);
-    }
-    res.setHeader('Accept-Ranges', 'bytes');
-    res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600, stale-while-revalidate=3600');
-    res.setHeader('Content-Disposition', 'inline');
+  const upstream = await openUpstream(id, `bytes=${span.start}-${end}`);
+  if (!upstream) return res.status(502).json({ error: 'media_unavailable' });
 
-    if (req.method === 'HEAD' || !upstream.body) {
-      res.end();
-      return;
-    }
-    const body = Readable.fromWeb(upstream.body);
-    body.on('error', () => { try { res.destroy(); } catch (e) {} });
-    body.pipe(res);
-    return;
-  }
-
-  res.status(502).json({ error: 'media_unavailable', status: lastStatus });
+  const body = Readable.fromWeb(upstream.body);
+  body.on('error', () => { try { res.destroy(); } catch (e) {} });
+  body.pipe(res);
 };
