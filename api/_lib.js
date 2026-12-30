@@ -20,7 +20,35 @@ async function readTracks(force) {
       return { tracks: Array.isArray(d.tracks) ? d.tracks : [] };
     } catch (e) { return { tracks: [] }; }
   }
-  if (!force && cache.data && now - cache.at < 10_000) return cache.data;
+  if (!force && cache.data && now - cache.at < 5_000) return cache.data;
+
+  // The contents API is authoritative and never serves a stale copy; the raw
+  // CDN keeps a file for minutes no matter what query string you add.
+  const token = process.env.GITHUB_TOKEN;
+  if (token) {
+    try {
+      const r = await fetch(
+        `https://api.github.com/repos/${REPO}/contents/${TRACKS_PATH}?ref=${BRANCH}&t=${now}`,
+        {
+          cache: 'no-store',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: 'application/vnd.github+json',
+            'User-Agent': '808-studio',
+          },
+        }
+      );
+      if (r.ok) {
+        const j = await r.json();
+        const txt = Buffer.from(j.content || '', 'base64').toString('utf8');
+        const d = JSON.parse(txt);
+        const out = { tracks: Array.isArray(d.tracks) ? d.tracks : [] };
+        cache = { at: now, data: out };
+        return out;
+      }
+    } catch (e) {}
+  }
+
   try {
     const r = await fetch(`${RAW_URL}?t=${now}`, { cache: 'no-store' });
     if (r.ok) {
