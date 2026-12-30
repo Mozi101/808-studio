@@ -41,6 +41,8 @@
   .gate{max-width:520px;margin:8vh auto 0;text-align:center}
   .gate h1{font-family:var(--display);font-weight:700;font-size:28px;margin:0 0 10px;letter-spacing:-.01em}
   .gate p{color:var(--c70);margin:0 0 26px;font-size:15px}
+  #pwForm{display:flex;flex-direction:column;align-items:center;gap:12px}
+  #pwForm input{max-width:320px;text-align:center}
   .code{font-family:var(--display);font-weight:700;font-size:30px;letter-spacing:.14em;color:var(--orange);margin:18px 0 6px}
   .hint{color:var(--c40);font-size:13px;margin-top:8px}
 
@@ -49,7 +51,7 @@
 
   .grid{display:grid;grid-template-columns:1.4fr .8fr .6fr 2fr auto;gap:12px;align-items:end}
   label{display:block;font-family:var(--display);font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--c40);margin-bottom:7px}
-  input[type=text],input[type=url],select{
+  input[type=text],input[type=url],input[type=password],select{
     width:100%;background:#0c0c0e;border:1px solid var(--line-2);border-radius:2px;color:var(--cream);
     font-family:var(--body);font-size:15px;padding:12px 13px;outline:none;transition:border-color .2s
   }
@@ -105,8 +107,7 @@
       <h1>Studio desk</h1>
       <p>Enter the studio password to add beats.</p>
       <form id="pwForm" autocomplete="on">
-        <input id="pw" type="password" name="password" placeholder="Password" autocomplete="current-password"
-               style="max-width:320px;margin:0 auto 14px;text-align:center">
+        <input id="pw" type="password" name="password" placeholder="Password" autocomplete="current-password">
         <button class="btn" id="signin" type="submit">Sign in</button>
       </form>
       <div class="hint" id="pwError" style="color:#ff6b6b;min-height:20px"></div>
