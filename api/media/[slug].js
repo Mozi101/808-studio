@@ -11,7 +11,7 @@ const { readTracks } = require('../_lib');
 // honest Content-Range lets the element pull the next slice when it needs it.
 
 const CHUNK = 32 * 1024 * 1024;
-const sizes = new Map(); // drive id -> { size, at }
+const metas = new Map(); // drive id -> { size, type, at }
 
 // The catalogue lives in git, so every media request would otherwise hit the
 // GitHub API. A burst of range requests on a cold instance made that fail and
@@ -86,18 +86,24 @@ async function openUpstream(id, rangeHeader, tries) {
   return null;
 }
 
-async function sizeOf(id) {
-  const hit = sizes.get(id);
-  if (hit && Date.now() - hit.at < 3600e3) return hit.size;
+async function metaOf(id, kind) {
+  const hit = metas.get(id);
+  if (hit && Date.now() - hit.at < 3600e3) return hit;
   const r = await openUpstream(id, 'bytes=0-0');
-  if (!r) return 0;
+  if (!r) return null;
+  const type = (r.headers.get('content-type') || '').toLowerCase();
   try { await r.body?.cancel(); } catch (e) {}
   const cr = r.headers.get('content-range') || '';
   const m = /\/(\d+)\s*$/.exec(cr);
   let size = m ? parseInt(m[1], 10) : parseInt(r.headers.get('content-length') || '0', 10);
   if (!isFinite(size) || size <= 0) size = 0;
-  if (size) sizes.set(id, { size, at: Date.now() });
-  return size;
+  if (!size) return null;
+  // Google reports the real file type; only fall back when it says nothing useful.
+  let clean = type && !/^(application\/octet-stream|binary\/octet-stream|text\/plain)$/.test(type) ? type : '';
+  if (!clean) clean = kind === 'video' ? 'video/mp4' : 'audio/mpeg';
+  const meta = { size, type: clean, at: Date.now() };
+  metas.set(id, meta);
+  return meta;
 }
 
 module.exports = async function handler(req, res) {
@@ -108,8 +114,9 @@ module.exports = async function handler(req, res) {
   if (!track) return res.status(404).json({ error: 'not_found' });
 
   const id = track.drive;
-  const total = await sizeOf(id);
-  if (!total) return res.status(502).json({ error: 'media_unavailable' });
+  const meta = await metaOf(id, track.kind);
+  if (!meta) return res.status(502).json({ error: 'media_unavailable' });
+  const total = meta.size;
 
   const etag = `"808-${id}-${total}"`;
   res.setHeader('Accept-Ranges', 'bytes');
@@ -127,8 +134,7 @@ module.exports = async function handler(req, res) {
   res.statusCode = 206;
   res.setHeader('Content-Range', `bytes ${span.start}-${end}/${total}`);
   res.setHeader('Content-Length', String(end - span.start + 1));
-  res.setHeader('Content-Type', track.kind === 'video' ? 'video/mp4' : 'audio/mp4');
-  if (track.title) res.setHeader('Content-Disposition', `inline; filename="${String(track.title).replace(/[^\w.\- ]+/g, '')}"`);
+  res.setHeader('Content-Type', meta.type);
 
   if (req.method === 'HEAD') return res.end();
 
